@@ -12,6 +12,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
@@ -53,6 +55,18 @@ public final class RouteAnalysis {
 
     /** Confidence ≥ 3 port visits, sorted, with same-port visits under 24 h apart merged. */
     public static List<PortCall> portCalls(List<JsonNode> visits) {
+        // Many visits carry an anchorage id but no name; borrow the name from another visit.
+        Map<String, String> names = new HashMap<>();
+        for (JsonNode e : visits) {
+            for (String part : List.of("startAnchorage", "intermediateAnchorage", "endAnchorage")) {
+                JsonNode a = e.path("port_visit").path(part);
+                String id = text(a, "id");
+                String name = text(a, "name");
+                if (id != null && name != null) {
+                    names.putIfAbsent(id, name);
+                }
+            }
+        }
         List<PortCall> raw = new ArrayList<>();
         for (JsonNode e : visits) {
             JsonNode pv = e.path("port_visit");
@@ -68,9 +82,14 @@ public final class RouteAnalysis {
             }
             double lat = e.path("position").path("lat").asDouble(anchorage.path("lat").asDouble());
             double lon = e.path("position").path("lon").asDouble(anchorage.path("lon").asDouble());
+            String id = text(anchorage, "id");
+            String name = text(anchorage, "name");
+            if (name == null && id != null) {
+                name = names.getOrDefault(id, nameFromId(id));
+            }
             raw.add(new PortCall(
-                    text(anchorage, "name"),
-                    text(anchorage, "id"),
+                    name,
+                    id,
                     text(anchorage, "flag"),
                     lat, lon, start, end,
                     hours(start, end), 1, confidence));
@@ -97,6 +116,13 @@ public final class RouteAnalysis {
             merged.add(c);
         }
         return merged;
+    }
+
+    /** "sdn-portsudan" → "PORTSUDAN": a last resort when GFW gives no anchorage name. */
+    static String nameFromId(String id) {
+        int dash = id.indexOf('-');
+        String rest = dash >= 0 ? id.substring(dash + 1) : id;
+        return rest.replaceAll("[-_]+", " ").toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Calls that overlap [from, to] (whole days, UTC). */
