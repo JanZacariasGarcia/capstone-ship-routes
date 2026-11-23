@@ -1,0 +1,43 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+gfw_token.txt
+aisstream_key.txt
+*_token.txt
+*_key.txt
+
+# --- GFW data (CC BY-NC 4.0): read from Data/ by path, never committed ---
+backend/cache/
+cache/
+events_*.json
+presence_*.json
+gfw_*.json
+*_vessel_search.json
+Data/
+
+# --- Java / Maven / Gradle ---
+target/
+build/
+.gradle/
+*.class
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+
+# --- Node / React / Vite ---
+node_modules/
+frontend/dist/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# --- Editors and OS ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
