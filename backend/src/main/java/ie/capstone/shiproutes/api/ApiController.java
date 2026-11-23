@@ -102,7 +102,11 @@ public class ApiController {
 
     @ExceptionHandler(GfwException.class)
     ResponseEntity<Map<String, String>> gfw(GfwException e) {
-        HttpStatus status = e.status() == 429 ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY;
+        HttpStatus status = switch (e.status()) {
+            case 404 -> HttpStatus.NOT_FOUND;
+            case 429 -> HttpStatus.TOO_MANY_REQUESTS;
+            default -> HttpStatus.BAD_GATEWAY;
+        };
         return ResponseEntity.status(status).body(Map.of("error", e.getMessage()));
     }
 }

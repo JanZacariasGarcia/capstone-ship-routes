@@ -2,6 +2,7 @@ package ie.capstone.shiproutes.route;
 
 import ie.capstone.shiproutes.geo.SeaTiles;
 import ie.capstone.shiproutes.geo.Tile;
+import ie.capstone.shiproutes.gfw.GfwException;
 import ie.capstone.shiproutes.model.AisGap;
 import ie.capstone.shiproutes.model.Loitering;
 import ie.capstone.shiproutes.model.PortCall;
@@ -445,7 +446,23 @@ public class RouteBuilder {
                         }
                     }
                 } else {
-                    for (PresenceRow r : check(q, month)) {
+                    List<PresenceRow> found;
+                    try {
+                        found = check(q, month);
+                    } catch (GfwException e) {
+                        // Keep this tile at its coarser size rather than lose the whole route.
+                        log.warn("Refining {} {} failed, keeping {}° positions: {}", tile, month, fmt(tile.size()), e.getMessage());
+                        // Only the hours not yet placed in a quarter fall back to the whole tile.
+                        remaining.forEach((d, h) -> {
+                            if (h > HOURS_TOLERANCE) {
+                                PresenceRow p = parent.get(d);
+                                PresenceRow left = new PresenceRow(vesselId, d, h, p.speedKn(), p.entry(), p.exit());
+                                fine.computeIfAbsent(d, x -> new LinkedHashMap<>()).merge(tile, left, RouteBuilder::merge);
+                            }
+                        });
+                        return;
+                    }
+                    for (PresenceRow r : found) {
                         if (parent.containsKey(r.date())) {
                             rows.merge(r.date(), r, RouteBuilder::merge);
                         }

@@ -280,6 +280,9 @@ export function App() {
             </p>
           )}
           {!route && !busy && <p className="map-empty">Choose a ship and dates to draw its route.</p>}
+          {route && route.points.length === 0 && (
+            <p className="map-empty">Global Fishing Watch has no positions for this ship in these dates.</p>
+          )}
         </section>
       </main>
 
@@ -365,7 +368,8 @@ function BuildProgress({ job }: { job: RouteJob }) {
   const p = job.progress
   const pct = p.daysTotal > 0 ? Math.round((p.daysLocated / p.daysTotal) * 100) : 0
   return (
-    <Progress value={job.status === "queued" ? null : pct} className="build-progress">
+    // While refining, every day is already located, so the bar would sit at 100%: show it as busy instead.
+    <Progress value={job.status === "queued" || p.stage.startsWith("Refining") ? null : pct} className="build-progress">
       <ProgressLabel>{p.stage}</ProgressLabel>
       <ProgressTrack>
         <ProgressIndicator />

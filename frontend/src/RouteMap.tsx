@@ -1,6 +1,6 @@
 import { AttributionControl, Map as MlMap, Marker, NavigationControl, Popup, type GeoJSONSource, type MapLayerMouseEvent } from "maplibre-gl"
 import * as React from "react"
-import type { Route } from "./api"
+import type { PortCall, Route } from "./api"
 import { fmtDate, fmtDateTime, fmtHours, portLabel } from "./format"
 import { MAP_COLORS, applyBaseTheme, baseStyle, rampExpression, type Theme } from "./mapStyle"
 import { routeGeo } from "./routeGeo"
@@ -100,6 +100,38 @@ function applyRouteTheme(map: MlMap, theme: Theme) {
   map.setPaintProperty("route-missing", "line-color", c.gap)
   map.setPaintProperty("route-gaps", "line-color", c.gap)
   map.setPaintProperty("route-loitering", "circle-stroke-color", c.loiter)
+}
+
+type CallGroup = { calls: PortCall[]; indexes: number[] }
+
+/** Calls at the same port (within ~25 km) share one marker, so repeat visits do not stack up. */
+function groupCalls(calls: PortCall[]): CallGroup[] {
+  const groups: CallGroup[] = []
+  calls.forEach((c, i) => {
+    const g = groups.find((x) => {
+      const a = x.calls[0]
+      return (c.anchorageId && c.anchorageId === a.anchorageId) || (Math.abs(a.lat - c.lat) < 0.25 && Math.abs(a.lon - c.lon) < 0.25)
+    })
+    if (g) {
+      g.calls.push(c)
+      g.indexes.push(i + 1)
+    } else {
+      groups.push({ calls: [c], indexes: [i + 1] })
+    }
+  })
+  return groups
+}
+
+/** [1,2,3,5] → "1–3, 5". */
+function numbers(ns: number[]) {
+  const parts: string[] = []
+  for (let i = 0; i < ns.length; ) {
+    let j = i
+    while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++
+    parts.push(j > i ? `${ns[i]}–${ns[j]}` : `${ns[i]}`)
+    i = j + 1
+  }
+  return parts.join(", ")
 }
 
 export function RouteMap({ route, theme }: { route: Route | null; theme: Theme }) {
@@ -221,7 +253,8 @@ export function RouteMap({ route, theme }: { route: Route | null; theme: Theme }
     ;(map.getSource("route-loitering") as GeoJSONSource).setData(geo?.loitering ?? EMPTY)
     if (!route || !geo) return
 
-    route.portCalls.forEach((c, i) => {
+    for (const group of groupCalls(route.portCalls)) {
+      const first = group.calls[0]
       const node = document.createElement("div")
       node.className = "port-marker"
       node.style.setProperty("--port", MAP_COLORS[themeRef.current].port)
@@ -229,18 +262,24 @@ export function RouteMap({ route, theme }: { route: Route | null; theme: Theme }
       dot.className = "port-dot"
       const label = document.createElement("span")
       label.className = "port-label"
-      label.textContent = `${i + 1} · ${portLabel(c)}`
+      label.textContent = `${numbers(group.indexes)} · ${portLabel(first)}`
       node.append(dot, label)
-      node.setAttribute("aria-label", `Port call ${i + 1}: ${portLabel(c)}`)
-      const popup = new Popup({ offset: 12, className: "map-tip" }).setDOMContent(
-        popupBody(`${i + 1}. ${portLabel(c)}`, [
-          ["Arrived", fmtDateTime(c.arrival)],
-          ["Left", fmtDateTime(c.departure)],
-          ["In port", fmtHours(c.hoursInPort)],
-        ]),
+      node.setAttribute("role", "button")
+      node.setAttribute("aria-label", `Port ${group.calls.length > 1 ? "calls" : "call"} ${numbers(group.indexes)}: ${portLabel(first)}`)
+      const rows: [string, string][] = group.calls.flatMap((c, k) => {
+        const n = group.indexes[k]
+        return [
+          [`${n}. Arrived`, fmtDateTime(c.arrival)],
+          [`${n}. Left`, `${fmtDateTime(c.departure)} (${fmtHours(c.hoursInPort)})`],
+        ] as [string, string][]
+      })
+      const popup = new Popup({ offset: 12, className: "map-tip", maxWidth: "22rem" }).setDOMContent(
+        popupBody(group.calls.length > 1 ? `${portLabel(first)}: ${group.calls.length} calls` : `${group.indexes[0]}. ${portLabel(first)}`, rows),
       )
-      markers.current.push(new Marker({ element: node, anchor: "left", offset: [-6, 0] }).setLngLat([c.lon, c.lat]).setPopup(popup).addTo(map))
-    })
+      markers.current.push(
+        new Marker({ element: node, anchor: "left", offset: [-6, 0] }).setLngLat([first.lon, first.lat]).setPopup(popup).addTo(map),
+      )
+    }
     if (geo.bounds) {
       const narrow = (el.current?.clientWidth ?? 800) < 600
       // Leave room for port labels (to the right of their dots) and, on wide screens, the legend.

@@ -121,13 +121,24 @@ public class GfwClient {
             log.warn("GFW call #{}: {} {} -> {} in {}s: {}", n, method, path, status,
                     String.format("%.1f", secs), abbreviate(text));
             last = new GfwException(status, describe(status, text));
-            if (status == 429 || status == 502 || status == 503 || status == 504 || status == 524) {
+            if (retryable(status, text)) {
                 sleep(attempt);
                 continue;
             }
             throw last;
         }
         throw last;
+    }
+
+    /**
+     * Rate limits and gateway errors are worth retrying. So is a 404 whose body is a network error
+     * inside GFW (a Go error with "Op" and "Err"), as opposed to a real "not available".
+     */
+    static boolean retryable(int status, String body) {
+        if (status == 429 || status == 500 || status == 502 || status == 503 || status == 504 || status == 524) {
+            return true;
+        }
+        return status == 404 && body != null && body.contains("\"Op\"") && body.contains("\"Err\"");
     }
 
     private static String describe(int status, String body) {
