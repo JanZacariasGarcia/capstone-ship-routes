@@ -3,7 +3,7 @@
 A research site that shows where a chosen ship sailed between two dates, adds a page per port, and compares how shipping routes shift around conflicts.
 
 - `backend/`: Java 21 + Spring Boot 4 API. It fetches and caches data from the Global Fishing Watch (GFW) API and builds routes.
-- `frontend/`: React 19 + TypeScript + Vite site with MapLibre and [ui-sdk](https://github.com/vercel-labs/ui). It calls only the Java API, never GFW directly.
+- `frontend/`: React 19 + TypeScript + Vite site with MapLibre and [ui-sdk](https://github.com/vercel-labs/ui), light theme only. It calls only the Java API, never GFW directly.
 
 ## Status
 
@@ -65,12 +65,14 @@ The site supports deep links: `/?vessel=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD` open
 
 ## The port page
 
-Ports: Odesa + Chornomorsk, Hodeidah, Port Sudan and Mocímboa da Praia, with the boxes from `AREAS` in `gfw_api_test.py` and the conflict dates from `EVENTS` in `analyse_gfw.py`. Mocímboa da Praia has no GFW port visits from 2012 to 2026, so it shows presence only.
+Ports: Odesa + Chornomorsk, Hodeidah and Port Sudan, with the boxes from `AREAS` in `gfw_api_test.py` and the conflict dates from `EVENTS` in `analyse_gfw.py`, plus **Bandar Abbas (Shahid Rajaee)** for the 2026 US–Iran conflict (box 55.95–56.40°E, 26.95–27.20°N; events: US strikes on Iran's nuclear sites 22 Jun 2025, US–Israeli strikes from 28 Feb 2026, US blockade of Iranian ports 13 Apr – 18 Jun 2026 and again from 14 Jul 2026). Its downloads (`events_port_visits_bandar_abbas_2012_2026.json`, `presence_bandar_abbas_<year>.json`) were fetched with the same calls as the Python script and keep only the fields the app and `analyse_gfw.py` read.
+
+The charts show 2012 to today or the last three years ("Last 3 years" separates events that fall months apart).
 
 - **Data:** the downloads in `GFW_DATA_DIR` load first, so the page works without calling GFW. Months from the last downloaded one to today are fetched from GFW in the background (same boxes and calls as the Python script) and cached per port and month; the page says when it is doing so.
 - **Arrivals** are merged stays: port visits with confidence ≥ 3, and a ship's visits less than 24 h apart count as one. Median stay uses the merged stays.
 - **Checked against the Python analysis:** before merging, every month matches `gfw_portvisits_month.csv` (arrivals, cargo arrivals, median stay; 529 months) and presence matches `gfw_area_month_panel.csv` (vessels, vessel-hours, cargo vessels; 688 months). `SeedParityTest` runs this when `GFW_DATA_DIR` is set.
-- **No AIS:** a month whose vessel-hours fall below 2% of the median of the previous 24 normal months (for ports with at least 1,000 vessel-hours a month) is hatched as "no AIS", not drawn as zero. This flags Odesa from Nov 2024 but not the real collapse of Mar–Jul 2022, nor Mocímboa da Praia's closure after Aug 2020.
+- **No AIS:** a month whose vessel-hours fall below 2% of the median of the previous 24 normal months (for ports with at least 1,000 vessel-hours a month) is hatched as "no AIS", not drawn as zero. This flags Odesa from Nov 2024 but not the real collapse of Mar–Jul 2022.
 - **Not downloaded:** presence years missing from the downloads (Hodeidah 2016, Port Sudan 2013) show as a grey band on the presence charts.
 
 ## How a route is built

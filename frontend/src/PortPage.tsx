@@ -1,4 +1,5 @@
 import { Button } from "@ui-sdk/react/button"
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
 import * as React from "react"
 import { ApiError, listPorts, portCalls, portMonthly, type PortMonthly, type PortStay, type PortSummary } from "./api"
@@ -10,13 +11,16 @@ type ServerState = "waking" | "up" | "down"
 
 function readParams() {
   const p = new URLSearchParams(location.search)
-  return { port: p.get("port"), month: p.get("month"), year: p.get("year") }
+  return { port: p.get("port"), month: p.get("month"), year: p.get("year"), range: p.get("range") }
 }
 
-function writeParams(port: string, month: string | null, year: string | null) {
+type Range = "all" | "3y"
+
+function writeParams(port: string, month: string | null, year: string | null, range: Range) {
   const p = new URLSearchParams({ view: "ports", port })
   if (month) p.set("month", month)
   if (year) p.set("year", year)
+  if (range !== "all") p.set("range", range)
   history.replaceState(null, "", `?${p}`)
 }
 
@@ -61,6 +65,7 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
   const [hover, setHover] = React.useState<number | null>(null)
   const [month, setMonth] = React.useState<string | null>(initial.month)
   const [year, setYear] = React.useState<string | null>(initial.year)
+  const [range, setRange] = React.useState<Range>(initial.range === "3y" ? "3y" : "all")
 
   React.useEffect(() => {
     if (server !== "up") return
@@ -106,18 +111,22 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
   const selectedYear = year && years.includes(year) ? year : defaultYear
 
   React.useEffect(() => {
-    if (current) writeParams(portId, month, year)
-  }, [current, portId, month, year])
+    if (current) writeParams(portId, month, year, range)
+  }, [current, portId, month, year, range])
 
   const colors = SERIES_COLORS[theme]
   const port = current?.port ?? ports?.find((p) => p.id === portId) ?? null
-  const dark = months.map((m) => m.aisDark)
-  const noData = months.map((m) => m.noData)
-  const labels = months.map((m) => m.month)
-  const selectedIndex = selectedMonth ? labels.indexOf(selectedMonth) : null
+  // The charts show all months, or the last three years so recent events can be told apart.
+  const start = range === "3y" ? Math.max(0, months.length - 36) : 0
+  const shown = months.slice(start)
+  const dark = shown.map((m) => m.aisDark)
+  const noData = shown.map((m) => m.noData)
+  const labels = shown.map((m) => m.month)
+  const selectedIndex = selectedMonth && labels.includes(selectedMonth) ? labels.indexOf(selectedMonth) : null
+  const numberedEvents = (port?.events ?? []).map((e, k) => ({ ...e, n: k + 1 }))
 
   // "Not downloaded" only affects presence; port visits were downloaded for every year.
-  const noGaps = months.map(() => false)
+  const noGaps = shown.map(() => false)
   const charts: { title: string; series: Series[]; format: (v: number) => string; presence: boolean; robust?: boolean }[] = []
   if (port?.hasPortVisits) {
     charts.push({
@@ -125,8 +134,8 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
       format: fmtInt,
       presence: false,
       series: [
-        { key: "all", label: "All types", color: colors.primary, values: months.map((m) => m.arrivals) },
-        { key: "cargo", label: "Cargo", color: colors.secondary, values: months.map((m) => m.cargoArrivals) },
+        { key: "all", label: "All types", color: colors.primary, values: shown.map((m) => m.arrivals) },
+        { key: "cargo", label: "Cargo", color: colors.secondary, values: shown.map((m) => m.cargoArrivals) },
       ],
     })
   }
@@ -135,15 +144,15 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
     format: fmtInt,
     presence: true,
     series: [
-      { key: "all", label: "All types", color: colors.primary, values: months.map((m) => m.uniqueVessels) },
-      { key: "cargo", label: "Cargo (incl. tankers)", color: colors.secondary, values: months.map((m) => m.cargoVessels) },
+      { key: "all", label: "All types", color: colors.primary, values: shown.map((m) => m.uniqueVessels) },
+      { key: "cargo", label: "Cargo (incl. tankers)", color: colors.secondary, values: shown.map((m) => m.cargoVessels) },
     ],
   })
   charts.push({
     title: "Vessel-hours per month",
     format: (v) => compact(v),
     presence: true,
-    series: [{ key: "hours", label: "Vessel-hours", color: colors.primary, values: months.map((m) => m.vesselHours) }],
+    series: [{ key: "hours", label: "Vessel-hours", color: colors.primary, values: shown.map((m) => m.vesselHours) }],
   })
   if (port?.hasPortVisits) {
     charts.push({
@@ -151,7 +160,7 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
       format: fmtDays1,
       presence: false,
       robust: true,
-      series: [{ key: "stay", label: "Median stay", color: colors.primary, values: months.map((m) => m.medianStayDays) }],
+      series: [{ key: "stay", label: "Median stay", color: colors.primary, values: shown.map((m) => m.medianStayDays) }],
     })
   }
 
@@ -182,6 +191,20 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
             ))}
           </SelectContent>
         </Select>
+        <SegmentedControl
+          aria-label="Chart range"
+          className="range-switch"
+          value={range}
+          onValueChange={(v) => {
+            if (!v) return
+            setRange(v as Range)
+            setHover(null)
+          }}
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="all">2012 – today</SegmentedControlItem>
+          <SegmentedControlItem value="3y">Last 3 years</SegmentedControlItem>
+        </SegmentedControl>
         {current && (
           <p className="note">
             Data from Jan 2012 to {fmtDate(current.dataThrough)}; charts end at the last whole month.
@@ -227,7 +250,7 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
                 months={labels}
                 series={c.series}
                 format={c.format}
-                events={port?.events ?? []}
+                events={numberedEvents}
                 hint={port?.hasPortVisits ? "Click to list this month's ships" : undefined}
                 dark={dark}
                 noData={c.presence ? noData : noGaps}
@@ -256,7 +279,7 @@ export function PortPage({ server, theme }: { server: ServerState; theme: Theme 
               portId={portId}
               hasPortVisits={!!port?.hasPortVisits}
               month={selectedMonth}
-              first={labels[0]}
+              first={months[0].month}
               last={lastMonth!}
               onMonth={setMonth}
             />
@@ -393,6 +416,11 @@ function ShipsThatCalled({
     return () => ctrl.abort()
   }, [portId, from, to, hasPortVisits])
 
+  // Ships that arrived this month first; then the ones already in port (some stay for years).
+  const arrived = (stays ?? []).filter((s) => s.arrival >= `${from}T00:00:00Z`)
+  const before = (stays ?? []).filter((s) => s.arrival < `${from}T00:00:00Z`).sort((a, b) => b.arrival.localeCompare(a.arrival))
+  const ordered = [...arrived, ...before]
+
   return (
     <section className="panel stack" aria-labelledby="calls-title">
       <div className="row-between">
@@ -417,7 +445,8 @@ function ShipsThatCalled({
       ) : (
         <>
           <p className="note">
-            {stays.length} {stays.length === 1 ? "stay" : "stays"} overlapping this month. Click a ship to see its route for the month.
+            {arrived.length} arrived this month and {stays.length - arrived.length} were already in port. Click a ship to see its
+            route for the month.
           </p>
           <div className="table-wrap tall" tabIndex={0} role="region" aria-label={`Ships in port, ${monthLabel(month)}`}>
             <table>
@@ -431,8 +460,8 @@ function ShipsThatCalled({
                 </tr>
               </thead>
               <tbody>
-                {stays.map((s) => (
-                  <tr key={s.vesselId + s.arrival}>
+                {ordered.map((s, k) => (
+                  <tr key={s.vesselId + s.arrival} className={k === arrived.length && k > 0 ? "row-break" : undefined}>
                     <th scope="row">
                       <a href={`?vessel=${encodeURIComponent(s.vesselId)}&from=${from}&to=${to}`}>{s.name ?? "Unnamed"}</a>
                       {s.flag && <span className="note"> · {s.flag}</span>}

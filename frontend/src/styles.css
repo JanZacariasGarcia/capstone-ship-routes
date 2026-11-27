@@ -23,7 +23,10 @@
   --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* Light only: ignore the system's dark mode, here and in ui-sdk's light-dark() colours. */
   color-scheme: light;
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
   --ui-background: var(--surface);
   --ui-foreground: var(--ink);
   --ui-muted: var(--sunk);
@@ -39,52 +42,6 @@
   --ui-font-sans: var(--font-body);
   --ui-font-mono: var(--font-mono);
   --ui-overlay: oklch(0.2 0.02 245 / 0.55);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --paper: oklch(0.17 0.012 245);
-    --surface: oklch(0.21 0.014 245);
-    --sunk: oklch(0.25 0.016 245);
-    --ink: oklch(0.94 0.008 240);
-    --ink-soft: oklch(0.76 0.015 240);
-    --rule: oklch(0.32 0.016 245);
-    --edge: oklch(0.6 0.02 240);
-    --accent: oklch(0.76 0.1 230);
-    --accent-soft: oklch(0.3 0.05 235);
-    --good: oklch(0.8 0.12 150);
-    --good-bg: oklch(0.3 0.05 150);
-    --warn: oklch(0.84 0.11 85);
-    --warn-bg: oklch(0.32 0.05 80);
-    --quiet: oklch(0.78 0.012 245);
-    --quiet-bg: oklch(0.3 0.012 245);
-    --chart-paper: oklch(0.97 0 0);
-    --ui-primary-foreground: oklch(0.17 0.012 245);
-    --ui-overlay: oklch(0.08 0.01 245 / 0.7);
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: oklch(0.17 0.012 245);
-  --surface: oklch(0.21 0.014 245);
-  --sunk: oklch(0.25 0.016 245);
-  --ink: oklch(0.94 0.008 240);
-  --ink-soft: oklch(0.76 0.015 240);
-  --rule: oklch(0.32 0.016 245);
-  --edge: oklch(0.6 0.02 240);
-  --accent: oklch(0.76 0.1 230);
-  --accent-soft: oklch(0.3 0.05 235);
-  --good: oklch(0.8 0.12 150);
-  --good-bg: oklch(0.3 0.05 150);
-  --warn: oklch(0.84 0.11 85);
-  --warn-bg: oklch(0.32 0.05 80);
-  --quiet: oklch(0.78 0.012 245);
-  --quiet-bg: oklch(0.3 0.012 245);
-  --chart-paper: oklch(0.97 0 0);
-  --ui-primary-foreground: oklch(0.17 0.012 245);
-  --ui-overlay: oklch(0.08 0.01 245 / 0.7);
 }
 
 /* ------------------------------------------------------------------ base */
@@ -313,10 +270,6 @@ a {
 
 .side [data-slot="segmented-control-item"] {
   flex: 1;
-}
-
-.theme-switch {
-  width: auto;
 }
 
 .run-button {
@@ -682,26 +635,6 @@ details.more > * + * {
   }
 }
 
-/* MapLibre controls in the dark theme */
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-group,
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib {
-  background: var(--surface);
-  color: var(--ink-soft);
-}
-
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib a {
-  color: var(--ink-soft);
-}
-
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-group button + button {
-  border-top-color: var(--rule);
-}
-
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-icon,
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib-button {
-  filter: invert(1);
-}
-
 /* ------------------------------------------------------------------ header controls */
 
 .masthead-controls {
@@ -1036,4 +969,8 @@ details.more > * + * {
   .bars li {
     grid-template-columns: 7rem minmax(0, 1fr);
   }
+}
+
+.row-break > * {
+  border-top: 2px solid var(--rule);
 }

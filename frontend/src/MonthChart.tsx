@@ -1,10 +1,9 @@
 import * as React from "react"
 import type { Theme } from "./mapStyle"
 
-/** Series colours: the first two categorical slots, validated together in both modes. */
+/** Series colours: the first two categorical slots of the reference palette. */
 export const SERIES_COLORS = {
   light: { primary: "#2a78d6", secondary: "#eb6834" },
-  dark: { primary: "#3987e5", secondary: "#d95926" },
 } as const
 
 export type Series = {
@@ -19,7 +18,8 @@ type Props = {
   months: string[]
   series: Series[]
   format: (v: number) => string
-  events: { date: string; label: string }[]
+  /** Conflict events; {@code n} is the number shown, matching the page's event list. */
+  events: { date: string; label: string; n: number }[]
   /** Text under the tooltip, e.g. what clicking does. */
   hint?: string
   /** Cap the axis at 3× the 95th percentile; higher months get a ▲ at the top edge. */
@@ -103,30 +103,40 @@ export function MonthChart(props: Props) {
   const { max: yMax, step: yStep } = niceScale(maxV)
   const offScale = (v: number) => v > yMax
   const [active, setActive] = React.useState(false)
-  const top = events.length ? 22 : 10
-  const bottom = 24
   const left = 46
   const right = width < 480 ? 12 : 64
   const innerW = Math.max(10, width - left - right)
-  const innerH = height - top - bottom
   const band = innerW / Math.max(1, n)
   const x = (i: number) => left + (i + 0.5) * band
-  const y = (v: number) => top + innerH - (Math.min(v, yMax) / yMax) * innerH
-  const ticks = Array.from({ length: Math.round(yMax / yStep) + 1 }, (_, k) => k * yStep)
-
-  // Year ticks.
-  const yearStep = innerW < 420 ? 4 : 2
-  const yearTicks = months
-    .map((m, i) => ({ m, i }))
-    .filter(({ m }) => m.endsWith("-01") && Number(m.slice(0, 4)) % yearStep === 0)
 
   const eventX = (date: string) => {
-    const ym = date.slice(0, 7)
-    const i = months.indexOf(ym)
+    const i = months.indexOf(date.slice(0, 7))
     if (i < 0) return null
     const day = Number(date.slice(8, 10))
     return left + (i + (day - 1) / 31) * band
   }
+  // Event markers that would overlap stack upwards, one row each.
+  const rowEnds: number[] = []
+  const placed = events
+    .map((e) => ({ e, ex: eventX(e.date) }))
+    .filter((p): p is { e: (typeof events)[number]; ex: number } => p.ex != null)
+    .map((p) => {
+      let row = 0
+      while (rowEnds[row] != null && p.ex - rowEnds[row] < 16) row++
+      rowEnds[row] = p.ex
+      return { ...p, row }
+    })
+  const top = placed.length ? 8 + 15 * rowEnds.length : 10
+  const bottom = 24
+  const innerH = height - top - bottom
+  const y = (v: number) => top + innerH - (Math.min(v, yMax) / yMax) * innerH
+  const ticks = Array.from({ length: Math.round(yMax / yStep) + 1 }, (_, k) => k * yStep)
+
+  // Year ticks.
+  const yearStep = n <= 48 ? 1 : innerW < 420 ? 4 : 2
+  const yearTicks = months
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.endsWith("-01") && Number(m.slice(0, 4)) % yearStep === 0)
 
   // Lines broken wherever a value is missing, AIS is off or the month was never downloaded.
   const paths = series.map((s) => {
@@ -273,17 +283,16 @@ export function MonthChart(props: Props) {
             <rect x={left + selected * band} y={top} width={Math.max(band, 2)} height={innerH} className="band-selected" />
           )}
           {/* Conflict events, numbered as in the event list */}
-          {events.map((e, k) => {
-            const ex = eventX(e.date)
-            if (ex == null) return null
+          {placed.map(({ e, ex, row }) => {
+            const cy = top - 12 - 15 * row
             return (
               <g key={e.date}>
-                <line x1={ex} x2={ex} y1={top - 4} y2={top + innerH} className="event-rule" />
-                <circle cx={ex} cy={top - 12} r="7" className="event-dot" />
-                <text x={ex} y={top - 12} dy="0.35em" textAnchor="middle" className="event-num">
-                  {k + 1}
+                <line x1={ex} x2={ex} y1={cy + 7} y2={top + innerH} className="event-rule" />
+                <circle cx={ex} cy={cy} r="7" className="event-dot" />
+                <text x={ex} y={cy} dy="0.35em" textAnchor="middle" className="event-num">
+                  {e.n}
                 </text>
-                <title>{`${k + 1}. ${e.label} (${e.date})`}</title>
+                <title>{`${e.n}. ${e.label} (${e.date})`}</title>
               </g>
             )
           })}

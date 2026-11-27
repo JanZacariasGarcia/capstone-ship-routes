@@ -4,12 +4,12 @@ import { feature } from "topojson-client"
 import type { GeometryCollection, Topology } from "topojson-specification"
 import land50 from "world-atlas/land-50m.json"
 
-export type Theme = "light" | "dark"
+/** The site is light only; the type stays so colours are looked up in one place. */
+export type Theme = "light"
 
 /**
- * Map colours per theme. Route dates use one blue ramp (sequential, light to dark on a light
- * map, dark to light on a dark one); port calls, loitering and the route take the first three
- * categorical slots of the reference palette, validated together in both modes.
+ * Map colours. Route dates use one blue ramp (sequential, light to dark); port calls, loitering
+ * and the route take the first three categorical slots of the reference palette.
  */
 export const MAP_COLORS = {
   light: {
@@ -22,17 +22,6 @@ export const MAP_COLORS = {
     loiter: "#1baf7a",
     gap: "#52514e",
     halo: "#fcfcfb",
-  },
-  dark: {
-    sea: "#131b24",
-    land: "#232c36",
-    coast: "#36414d",
-    grid: "#26313d",
-    ramp: ["#184f95", "#2a78d6", "#6da7ec", "#cde2fb"],
-    port: "#d95926",
-    loiter: "#199e70",
-    gap: "#c3c2b7",
-    halo: "#1a1a19",
   },
 } as const
 

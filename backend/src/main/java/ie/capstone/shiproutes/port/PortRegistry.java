@@ -6,8 +6,9 @@ import java.util.Optional;
 
 /**
  * The ports on the port page: the boxes in {@code AREAS} (Data/GFW_test/gfw_api_test.py) and the
- * conflict dates in {@code EVENTS} (Data/GFW_test/analyse_gfw.py). Seed files are named after
- * {@link Port#id()}.
+ * conflict dates in {@code EVENTS} (Data/GFW_test/analyse_gfw.py), plus Bandar Abbas for the 2026
+ * US–Iran conflict (box chosen for this app; dates from CENTCOM and news reports). Seed files are
+ * named after {@link Port#id()}.
  */
 public final class PortRegistry {
 
@@ -48,9 +49,12 @@ public final class PortRegistry {
             new Port("port_sudan", "Port Sudan", "SDN", new double[] {37.10, 19.50, 37.35, 19.75}, true,
                     "War from Apr 2023; drone strikes May 2025",
                     List.of(ev("2023-04-15", "SAF–RSF war"), ev("2025-05-04", "Drone strikes on port"))),
-            new Port("mocimboa", "Mocímboa da Praia", "MOZ", new double[] {40.30, -11.40, 40.45, -11.25}, false,
-                    "No GFW port visits 2012 – 2026: presence only. Insurgent capture of port Aug 2020",
-                    List.of(ev("2017-10-05", "Insurgency begins"), ev("2020-08-12", "Port captured"))));
+            new Port("bandar_abbas", "Bandar Abbas (Shahid Rajaee)", "IRN", new double[] {55.95, 26.95, 56.40, 27.20}, true,
+                    "Iran's main port on the Strait of Hormuz, with the Qeshm anchorages. US blockade of Iranian ports "
+                            + "13 Apr – 18 Jun 2026 and again from 14 Jul 2026. GNSS jamming near the port can distort AIS.",
+                    List.of(ev("2025-06-22", "US strikes Iran's nuclear sites"), ev("2026-02-28", "US–Israeli strikes on Iran begin"),
+                            ev("2026-04-13", "US blockade of Iranian ports"), ev("2026-06-18", "Blockade lifted after MoU"),
+                            ev("2026-07-14", "Blockade reimposed"))));
 
     public static Optional<Port> find(String id) {
         return PORTS.stream().filter(p -> p.id().equals(id)).findFirst();

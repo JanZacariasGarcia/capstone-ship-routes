@@ -29,47 +29,9 @@ const ACCURACIES = [
   { value: "1.25", label: "~1° · slower" },
 ] as const
 
-type ThemeChoice = "auto" | "light" | "dark"
 type VesselItem = { value: string; label: string; vessel: Vessel }
 
 // ------------------------------------------------------------------ small hooks
-
-function readStore(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function writeStore(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-function useTheme(): [Theme, ThemeChoice, (t: ThemeChoice) => void] {
-  const [choice, setChoice] = React.useState<ThemeChoice>(() => {
-    const s = readStore("sr-theme")
-    return s === "light" || s === "dark" ? s : "auto"
-  })
-  const [systemDark, setSystemDark] = React.useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
-  React.useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)")
-    const on = () => setSystemDark(mq.matches)
-    mq.addEventListener("change", on)
-    return () => mq.removeEventListener("change", on)
-  }, [])
-  React.useEffect(() => {
-    if (choice === "auto") document.documentElement.removeAttribute("data-theme")
-    else document.documentElement.setAttribute("data-theme", choice)
-    writeStore("sr-theme", choice)
-  }, [choice])
-  const theme: Theme = choice === "auto" ? (systemDark ? "dark" : "light") : choice
-  return [theme, choice, setChoice]
-}
 
 /** Render's free tier sleeps; ping /api/health until the server answers. */
 function useServer(): ServerState {
@@ -246,7 +208,7 @@ function RouteViewer({ server, theme }: { server: ServerState; theme: Theme }) {
           {route && <RouteDetails route={route} vessel={vessel} />}
         </aside>
 
-        <section className="map-wrap" aria-label="Map" data-theme={theme}>
+        <section className="map-wrap" aria-label="Map">
           <RouteMap route={route} theme={theme} />
           <MapLegend route={route} theme={theme} />
           {route && (
@@ -269,7 +231,7 @@ function readView(): View {
 }
 
 export function App() {
-  const [theme, themeChoice, setThemeChoice] = useTheme()
+  const theme: Theme = "light"
   const server = useServer()
   const [view, setView] = React.useState<View>(readView)
 
@@ -304,17 +266,6 @@ export function App() {
               <TabsTab value="ports">Ports</TabsTab>
             </TabsList>
           </Tabs>
-          <SegmentedControl
-            className="theme-switch"
-            aria-label="Colour theme"
-            value={themeChoice}
-            onValueChange={(v) => v && setThemeChoice(v as ThemeChoice)}
-          >
-            <SegmentedControlIndicator />
-            <SegmentedControlItem value="auto">Auto</SegmentedControlItem>
-            <SegmentedControlItem value="light">Light</SegmentedControlItem>
-            <SegmentedControlItem value="dark">Dark</SegmentedControlItem>
-          </SegmentedControl>
         </div>
       </header>
 
