@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JsonParser;
@@ -36,12 +35,7 @@ import tools.jackson.databind.ObjectMapper;
 public class PresenceSource {
 
     static final String NAMESPACE = "presence";
-    /**
-     * GFW lets a public token run only one report at a time ("not currently enabled to perform
-     * more than one concurrent report"), so every report call waits for this permit and holds
-     * it until the response is fully read.
-     */
-    private static final Semaphore REPORT_PERMIT = new Semaphore(1, true);
+
     static final LocalDate FIRST_DAY = LocalDate.of(2012, 1, 1);
 
     private final GfwClient gfw;
@@ -111,29 +105,21 @@ public class PresenceSource {
                 Map.entry("date-range", start + "," + end));
         String body = "{\"geojson\":" + tile.geoJson() + "}";
         StringBuilder out = new StringBuilder(1 << 16);
-        try {
-            REPORT_PERMIT.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new GfwException("Interrupted while waiting to call Global Fishing Watch", e);
-        }
-        try (InputStream in = gfw.open("POST", "/v3/4wings/report", params, body);
-             JsonParser p = json.createParser(in)) {
-            JsonToken t;
-            while ((t = p.nextToken()) != null) {
-                if (t == JsonToken.START_OBJECT && isRow(p)) {
-                    JsonNode row = p.readValueAsTree();
-                    PresenceRow r = toRow(row, month);
-                    if (r != null) {
-                        out.append(r.toLine()).append('\n');
+        gfw.report(params, body, in -> {
+            try (JsonParser p = json.createParser(in)) {
+                JsonToken t;
+                while ((t = p.nextToken()) != null) {
+                    if (t == JsonToken.START_OBJECT && isRow(p)) {
+                        JsonNode row = p.readValueAsTree();
+                        PresenceRow r = toRow(row, month);
+                        if (r != null) {
+                            out.append(r.toLine()).append('\n');
+                        }
                     }
                 }
             }
-        } catch (IOException e) {
-            throw new GfwException("Could not read a presence report from Global Fishing Watch", e);
-        } finally {
-            REPORT_PERMIT.release();
-        }
+            return null;
+        });
         return out.toString().getBytes(StandardCharsets.UTF_8);
     }
 
