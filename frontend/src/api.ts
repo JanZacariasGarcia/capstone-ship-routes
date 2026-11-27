@@ -144,3 +144,60 @@ export function startRoute(body: { vesselId: string; from: string; to: string; a
 export function getRouteJob(jobId: string, signal?: AbortSignal): Promise<RouteJob> {
   return request(`/api/routes/${encodeURIComponent(jobId)}`, { signal })
 }
+
+// ------------------------------------------------------------------ ports
+
+export type PortSummary = {
+  id: string
+  name: string
+  country: string
+  bbox: [number, number, number, number]
+  hasPortVisits: boolean
+  note: string
+  events: { date: string; label: string }[]
+}
+
+export type PortMonth = {
+  month: string
+  arrivals: number | null
+  cargoArrivals: number | null
+  medianStayDays: number | null
+  uniqueVessels: number | null
+  cargoVessels: number | null
+  vesselHours: number | null
+  aisDark: boolean
+  noData: boolean
+}
+
+export type PortMonthly = {
+  port: PortSummary
+  months: PortMonth[]
+  mixByYear: Record<string, Record<string, number>>
+  mixSource: string
+  dataThrough: string
+  updating: boolean
+  updateError: string | null
+}
+
+export type PortStay = {
+  vesselId: string
+  name: string | null
+  flag: string | null
+  type: string | null
+  arrival: string
+  departure: string
+  hours: number
+  visits: number
+}
+
+export function listPorts(signal?: AbortSignal): Promise<PortSummary[]> {
+  return request("/api/ports", { signal })
+}
+
+export function portMonthly(id: string, signal?: AbortSignal): Promise<PortMonthly> {
+  return request(`/api/ports/${encodeURIComponent(id)}/monthly`, { signal })
+}
+
+export function portCalls(id: string, from: string, to: string, signal?: AbortSignal): Promise<PortStay[]> {
+  return request(`/api/ports/${encodeURIComponent(id)}/calls?from=${from}&to=${to}`, { signal })
+}

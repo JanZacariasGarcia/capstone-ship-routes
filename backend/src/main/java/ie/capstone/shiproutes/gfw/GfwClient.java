@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
@@ -35,6 +36,7 @@ public class GfwClient {
     private static final String USER_AGENT =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) gfw-capstone-client/1.0";
     private static final int ATTEMPTS = 4;
+    private static final Semaphore REPORT_PERMIT = new Semaphore(1, true);
 
     private final HttpClient http;
     private final String baseUrl;
@@ -63,6 +65,41 @@ public class GfwClient {
         return calls.get();
     }
 
+    /**
+     * Runs a 4Wings report. GFW lets a public token run only one report at a time ("not
+     * currently enabled to perform more than one concurrent report"), so every report waits for
+     * one permit and holds it until {@code reader} has consumed the response.
+     */
+    public <T> T report(List<Map.Entry<String, String>> params, String jsonBody, ReportReader<T> reader) {
+        try {
+            REPORT_PERMIT.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GfwException("Interrupted while waiting to call Global Fishing Watch", e);
+        }
+        try (InputStream in = open("POST", "/v3/4wings/report", params, jsonBody)) {
+            return reader.read(in);
+        } catch (IOException e) {
+            throw new GfwException("Could not read a report from Global Fishing Watch", e);
+        } finally {
+            REPORT_PERMIT.release();
+        }
+    }
+
+    @FunctionalInterface
+    public interface ReportReader<T> {
+        T read(InputStream in) throws IOException;
+    }
+
+    /** POSTs a JSON body and parses the JSON answer. */
+    public JsonNode postJson(String path, List<Map.Entry<String, String>> params, String jsonBody) {
+        try (InputStream in = open("POST", path, params, jsonBody)) {
+            return json.readTree(in);
+        } catch (IOException e) {
+            throw new GfwException("Could not read the response from Global Fishing Watch", e);
+        }
+    }
+
     public JsonNode getJson(String path, List<Map.Entry<String, String>> params) {
         try (InputStream in = open("GET", path, params, null)) {
             return json.readTree(in);
@@ -72,7 +109,7 @@ public class GfwClient {
     }
 
     /**
-     * Sends a request and returns the (decompressed) body of a 200 response. The caller must
+     * Sends a request and returns the (decompressed) body of a 2xx response. The caller must
      * close the stream. Throws {@link GfwException} for any other outcome.
      */
     public InputStream open(String method, String path, List<Map.Entry<String, String>> params, String jsonBody) {
@@ -113,8 +150,8 @@ public class GfwClient {
             int status = resp.statusCode();
             InputStream body = decode(resp);
             double secs = (System.nanoTime() - t0) / 1e9;
-            if (status == 200) {
-                log.info("GFW call #{}: {} {} -> 200 in {}s", n, method, path, String.format("%.1f", secs));
+            if (status / 100 == 2) {
+                log.info("GFW call #{}: {} {} -> {} in {}s", n, method, path, status, String.format("%.1f", secs));
                 return body;
             }
             String text = readQuietly(body);

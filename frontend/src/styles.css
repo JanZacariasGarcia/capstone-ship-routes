@@ -23,7 +23,10 @@
   --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* Light only: ignore the system's dark mode, here and in ui-sdk's light-dark() colours. */
   color-scheme: light;
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
   --ui-background: var(--surface);
   --ui-foreground: var(--ink);
   --ui-muted: var(--sunk);
@@ -39,52 +42,6 @@
   --ui-font-sans: var(--font-body);
   --ui-font-mono: var(--font-mono);
   --ui-overlay: oklch(0.2 0.02 245 / 0.55);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --paper: oklch(0.17 0.012 245);
-    --surface: oklch(0.21 0.014 245);
-    --sunk: oklch(0.25 0.016 245);
-    --ink: oklch(0.94 0.008 240);
-    --ink-soft: oklch(0.76 0.015 240);
-    --rule: oklch(0.32 0.016 245);
-    --edge: oklch(0.6 0.02 240);
-    --accent: oklch(0.76 0.1 230);
-    --accent-soft: oklch(0.3 0.05 235);
-    --good: oklch(0.8 0.12 150);
-    --good-bg: oklch(0.3 0.05 150);
-    --warn: oklch(0.84 0.11 85);
-    --warn-bg: oklch(0.32 0.05 80);
-    --quiet: oklch(0.78 0.012 245);
-    --quiet-bg: oklch(0.3 0.012 245);
-    --chart-paper: oklch(0.97 0 0);
-    --ui-primary-foreground: oklch(0.17 0.012 245);
-    --ui-overlay: oklch(0.08 0.01 245 / 0.7);
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: oklch(0.17 0.012 245);
-  --surface: oklch(0.21 0.014 245);
-  --sunk: oklch(0.25 0.016 245);
-  --ink: oklch(0.94 0.008 240);
-  --ink-soft: oklch(0.76 0.015 240);
-  --rule: oklch(0.32 0.016 245);
-  --edge: oklch(0.6 0.02 240);
-  --accent: oklch(0.76 0.1 230);
-  --accent-soft: oklch(0.3 0.05 235);
-  --good: oklch(0.8 0.12 150);
-  --good-bg: oklch(0.3 0.05 150);
-  --warn: oklch(0.84 0.11 85);
-  --warn-bg: oklch(0.32 0.05 80);
-  --quiet: oklch(0.78 0.012 245);
-  --quiet-bg: oklch(0.3 0.012 245);
-  --chart-paper: oklch(0.97 0 0);
-  --ui-primary-foreground: oklch(0.17 0.012 245);
-  --ui-overlay: oklch(0.08 0.01 245 / 0.7);
 }
 
 /* ------------------------------------------------------------------ base */
@@ -313,10 +270,6 @@ a {
 
 .side [data-slot="segmented-control-item"] {
   flex: 1;
-}
-
-.theme-switch {
-  width: auto;
 }
 
 .run-button {
@@ -682,22 +635,342 @@ details.more > * + * {
   }
 }
 
-/* MapLibre controls in the dark theme */
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-group,
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib {
+/* ------------------------------------------------------------------ header controls */
+
+.masthead-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.view-tabs {
+  display: flex;
+}
+
+/* ------------------------------------------------------------------ port page */
+
+.app[data-view="ports"] {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.port-layout {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  width: 100%;
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.port-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1.25rem;
+}
+
+.port-bar [data-slot="select"] {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.port-select {
+  min-width: 16rem;
+}
+
+.port-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 2rem;
+  align-items: start;
+}
+
+.event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.86rem;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  transition: opacity 0.2s;
+}
+
+.chart-grid.is-refreshing {
+  opacity: 0.6;
+}
+
+.chart-card {
+  padding: 0.75rem 0.85rem 0.5rem;
+}
+
+.chart {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.chart-head {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.chart-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.key-gap {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  background: var(--sunk);
+  border: 1px solid var(--rule);
+}
+
+.chart-plot {
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.chart-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart .tick {
+  font: 0.7rem var(--font-mono);
+  fill: var(--ink-soft);
+}
+
+.chart .end-label {
+  font: 500 0.72rem var(--font-mono);
+  fill: var(--ink);
+}
+
+.chart .event-rule {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+.chart .event-dot {
+  fill: var(--surface);
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+.chart .event-num {
+  font: 600 0.62rem var(--font-mono);
+  fill: var(--ink);
+}
+
+.event-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.35rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 50%;
+  font: 600 0.62rem var(--font-mono);
+  vertical-align: 1px;
+}
+
+.chart .band-gap {
+  fill: var(--sunk);
+}
+
+.chart .band-selected {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0.25rem;
+  z-index: 2;
+  min-width: 11rem;
+  padding: 0.45rem 0.6rem;
   background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+.tip-month {
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.tip-status {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.2rem;
+}
+
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tip-row strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-row span {
   color: var(--ink-soft);
 }
 
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib a {
+.tip-hint {
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
   color: var(--ink-soft);
 }
 
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-group button + button {
-  border-top-color: var(--rule);
+.chart-note {
+  margin-top: -0.5rem;
 }
 
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-icon,
-.map-wrap[data-theme="dark"] .maplibregl-ctrl-attrib-button {
-  filter: invert(1);
+.port-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.year-select {
+  min-width: 6rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.bars {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.84rem;
+}
+
+.bar-track {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.bar {
+  display: block;
+  height: 14px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-value {
+  font-size: 0.76rem;
+  color: var(--ink);
+}
+
+.month-nav {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.table-wrap.tall {
+  max-height: 26rem;
+  overflow-y: auto;
+}
+
+.table-wrap.tall thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table-view > summary {
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .chart-grid,
+  .port-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .port-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .port-layout {
+    padding: 0.75rem;
+  }
+  .port-select {
+    min-width: 0;
+    width: 100%;
+  }
+  .port-bar [data-slot="select"] {
+    width: 100%;
+  }
+  .bars li {
+    grid-template-columns: 7rem minmax(0, 1fr);
+  }
+}
+
+.row-break > * {
+  border-top: 2px solid var(--rule);
 }
