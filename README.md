@@ -9,15 +9,15 @@ A research site that shows where a chosen ship sailed between two dates, adds a 
 
 | Phase | What it does | State |
 | --- | --- | --- |
-| 1 · Route viewer | Pick a ship and dates, see its daily track, port calls, AIS gaps and loitering | Built, awaiting review |
-| 2 · Port page | Monthly arrivals, median stay, vessel mix, ships that called | Not started |
+| 1 · Route viewer | Pick a ship and dates, see its daily track, port calls, AIS gaps and loitering | Done |
+| 2 · Port page | Monthly arrivals, vessels, vessel-hours and median stay with conflict events; vessel mix; ships in port each month | Built, awaiting review |
 | 3 · Route changes across conflicts | Before/after comparison on affected corridors | Not started |
 
 ## Run locally
 
 You need Java 21 and Node 22 (or 20.19+). Maven comes with the repository (`./mvnw`).
 
-1. Copy `.env.example` to `.env` in the repository root and set `GFW_TOKEN` (the token in `Data/GFW_test/gfw_token.txt`). Write values without quotes.
+1. Copy `.env.example` to `.env` in the repository root and set `GFW_TOKEN` (the token in `Data/GFW_test/gfw_token.txt`) and `GFW_DATA_DIR` (the full path of `Data/GFW_test/output`; the port page needs it). Write values without quotes.
 2. Start the API (port 8080):
 
    ```bash
@@ -41,6 +41,7 @@ The API reads `.env` from the repository root or from `backend/`; the site reads
 
 ```bash
 cd backend && ./mvnw test                # backend tests (no network needed)
+GFW_DATA_DIR=".../Data/GFW_test/output" ./mvnw test -Dtest=SeedParityTest   # port numbers vs the Python CSVs
 cd frontend && npm run typecheck && npm test && npm run build   # build output in frontend/dist
 docker build -t ship-routes-api backend  # optional: the container Render will run later
 ```
@@ -54,10 +55,23 @@ docker build -t ship-routes-api backend  # optional: the container Render will r
 | `GET /api/vessels/{id}` | One identity |
 | `POST /api/routes` with `{vesselId, from, to, accuracyDeg?}` | A job id; the route builds in the background (202) |
 | `GET /api/routes/{jobId}` | Status and progress, and when done the route: daily points, port calls, gaps, loitering, legs, Asia–Europe voyages |
+| `GET /api/ports` | The four ports: id, name, country, box, conflict events |
+| `GET /api/ports/{id}/monthly` | Per month: arrivals, cargo arrivals, median stay, unique vessels, cargo vessels, vessel-hours, no-AIS and no-data flags; vessel mix by year; data-through date |
+| `GET /api/ports/{id}/calls?from=&to=` | Merged stays overlapping the range, one row per ship visit |
 
 `accuracyDeg` is 10 (default), 5, 2.5 or 1.25. Ranges are limited to `ROUTE_MAX_DAYS` (400).
 
-The site supports deep links: `/?vessel=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD` opens and builds that route (the phase 2 port page will link here).
+The site supports deep links: `/?vessel=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD` opens and builds that route (the port page links each ship here), and `/?view=ports&port=<id>&month=YYYY-MM&year=YYYY` opens a port.
+
+## The port page
+
+Ports: Odesa + Chornomorsk, Hodeidah, Port Sudan and Mocímboa da Praia, with the boxes from `AREAS` in `gfw_api_test.py` and the conflict dates from `EVENTS` in `analyse_gfw.py`. Mocímboa da Praia has no GFW port visits from 2012 to 2026, so it shows presence only.
+
+- **Data:** the downloads in `GFW_DATA_DIR` load first, so the page works without calling GFW. Months from the last downloaded one to today are fetched from GFW in the background (same boxes and calls as the Python script) and cached per port and month; the page says when it is doing so.
+- **Arrivals** are merged stays: port visits with confidence ≥ 3, and a ship's visits less than 24 h apart count as one. Median stay uses the merged stays.
+- **Checked against the Python analysis:** before merging, every month matches `gfw_portvisits_month.csv` (arrivals, cargo arrivals, median stay; 529 months) and presence matches `gfw_area_month_panel.csv` (vessels, vessel-hours, cargo vessels; 688 months). `SeedParityTest` runs this when `GFW_DATA_DIR` is set.
+- **No AIS:** a month whose vessel-hours fall below 2% of the median of the previous 24 normal months (for ports with at least 1,000 vessel-hours a month) is hatched as "no AIS", not drawn as zero. This flags Odesa from Nov 2024 but not the real collapse of Mar–Jul 2022, nor Mocímboa da Praia's closure after Aug 2020.
+- **Not downloaded:** presence years missing from the downloads (Hodeidah 2016, Port Sudan 2013) show as a grey band on the presence charts.
 
 ## How a route is built
 

@@ -14,10 +14,12 @@ import { DateInput } from "@ui-sdk/react/date-input"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
 import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from "@ui-sdk/react/progress"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
+import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs"
 import * as React from "react"
 import { API_URL, ApiError, getRouteJob, getVessel, health, searchVessels, startRoute, type Route, type RouteJob, type Vessel } from "./api"
 import { daysBetween, fmtDate, fmtDateTime, fmtDays, fmtHours, portLabel, titleCase, todayIso, yearSpan } from "./format"
 import { MAP_COLORS, rampCss, type Theme } from "./mapStyle"
+import { PortPage } from "./PortPage"
 import { RouteMap } from "./RouteMap"
 
 const FIRST_DAY = "2012-01-01"
@@ -70,8 +72,8 @@ function useTheme(): [Theme, ThemeChoice, (t: ThemeChoice) => void] {
 }
 
 /** Render's free tier sleeps; ping /api/health until the server answers. */
-function useServer(): "waking" | "up" | "down" {
-  const [state, setState] = React.useState<"waking" | "up" | "down">("waking")
+function useServer(): ServerState {
+  const [state, setState] = React.useState<ServerState>("waking")
   React.useEffect(() => {
     let stop = false
     const started = Date.now()
@@ -121,9 +123,10 @@ function readParams() {
 
 // ------------------------------------------------------------------ app
 
-export function App() {
-  const [theme, themeChoice, setThemeChoice] = useTheme()
-  const server = useServer()
+type ServerState = "waking" | "up" | "down"
+type View = "route" | "ports"
+
+function RouteViewer({ server, theme }: { server: ServerState; theme: Theme }) {
   const initial = React.useMemo(readParams, [])
 
   const [vessel, setVessel] = React.useState<Vessel | null>(null)
@@ -195,34 +198,6 @@ export function App() {
   React.useEffect(() => () => pollRef.current?.abort(), [])
 
   return (
-    <div className="app">
-      <header className="masthead">
-        <div className="masthead-text">
-          <p className="eyebrow">Capstone · Maritime activity and conflict</p>
-          <h1>Ship routes</h1>
-          <p className="sub">Where a ship sailed between two dates, rebuilt day by day from Global Fishing Watch AIS data.</p>
-        </div>
-        <SegmentedControl
-          className="theme-switch"
-          aria-label="Colour theme"
-          value={themeChoice}
-          onValueChange={(v) => v && setThemeChoice(v as ThemeChoice)}
-        >
-          <SegmentedControlIndicator />
-          <SegmentedControlItem value="auto">Auto</SegmentedControlItem>
-          <SegmentedControlItem value="light">Light</SegmentedControlItem>
-          <SegmentedControlItem value="dark">Dark</SegmentedControlItem>
-        </SegmentedControl>
-      </header>
-
-      {server !== "up" && (
-        <div className="banner" role="status" data-kind={server}>
-          {server === "waking"
-            ? "Waking the server… this can take about a minute after a quiet spell."
-            : `The server at ${API_URL} is not answering. Check that the API is running.`}
-        </div>
-      )}
-
       <main className="layout">
         <aside className="side">
           <section className="panel stack" aria-labelledby="choose-title">
@@ -285,12 +260,81 @@ export function App() {
           )}
         </section>
       </main>
+  )
+}
+
+function readView(): View {
+  const p = new URLSearchParams(location.search)
+  return p.get("view") === "ports" ? "ports" : "route"
+}
+
+export function App() {
+  const [theme, themeChoice, setThemeChoice] = useTheme()
+  const server = useServer()
+  const [view, setView] = React.useState<View>(readView)
+
+  function changeView(v: View) {
+    setView(v)
+    // Each view keeps its own link; switching starts the other one fresh.
+    history.pushState(null, "", v === "ports" ? "?view=ports" : location.pathname)
+  }
+
+  React.useEffect(() => {
+    const onPop = () => setView(readView())
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [])
+
+  return (
+    <div className="app" data-view={view}>
+      <header className="masthead">
+        <div className="masthead-text">
+          <p className="eyebrow">Capstone · Maritime activity and conflict</p>
+          <h1>{view === "ports" ? "Port traffic" : "Ship routes"}</h1>
+          <p className="sub">
+            {view === "ports"
+              ? "How traffic at a port changed from 2012 to today, with conflict events marked, from Global Fishing Watch AIS data."
+              : "Where a ship sailed between two dates, rebuilt day by day from Global Fishing Watch AIS data."}
+          </p>
+        </div>
+        <div className="masthead-controls">
+          <Tabs value={view} onValueChange={(v) => v && changeView(v as View)}>
+            <TabsList aria-label="Pages" className="view-tabs">
+              <TabsTab value="route">Route viewer</TabsTab>
+              <TabsTab value="ports">Ports</TabsTab>
+            </TabsList>
+          </Tabs>
+          <SegmentedControl
+            className="theme-switch"
+            aria-label="Colour theme"
+            value={themeChoice}
+            onValueChange={(v) => v && setThemeChoice(v as ThemeChoice)}
+          >
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="auto">Auto</SegmentedControlItem>
+            <SegmentedControlItem value="light">Light</SegmentedControlItem>
+            <SegmentedControlItem value="dark">Dark</SegmentedControlItem>
+          </SegmentedControl>
+        </div>
+      </header>
+
+      {server !== "up" && (
+        <div className="banner" role="status" data-kind={server}>
+          {server === "waking"
+            ? "Waking the server… this can take about a minute after a quiet spell."
+            : `The server at ${API_URL} is not answering. Check that the API is running.`}
+        </div>
+      )}
+
+      {view === "ports" ? <PortPage server={server} theme={theme} /> : <RouteViewer server={server} theme={theme} />}
 
       <footer className="footer">
         <p>
           Vessel data © <a href="https://globalfishingwatch.org">Global Fishing Watch</a>, licensed{" "}
           <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, non-commercial use only. Land: Natural Earth.
-          Positions come from daily AIS presence in grid tiles, not from ship tracks; AIS coverage grew after 2012, so early years show fewer ships.
+          {view === "ports"
+            ? " Counts come from GFW port visits and AIS presence in a small box around each port; AIS coverage grew after 2012, so early years show fewer ships."
+            : " Positions come from daily AIS presence in grid tiles, not from ship tracks; AIS coverage grew after 2012, so early years show fewer ships."}
         </p>
       </footer>
     </div>
