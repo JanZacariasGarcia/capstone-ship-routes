@@ -9,7 +9,7 @@ aisstream_key.txt
 
 # --- GFW data (CC BY-NC 4.0): read from Data/ by path, never committed ---
 backend/cache/
-cache/
+/cache/
 events_*.json
 presence_*.json
 gfw_*.json
