@@ -49,6 +49,8 @@ public class PortService {
     private static final Logger log = LoggerFactory.getLogger(PortService.class);
     static final YearMonth FIRST = YearMonth.of(2012, 1);
     static final String NS = "ports";
+    /** How far GFW's port visits and presence run behind today. */
+    static final int GFW_LAG_DAYS = 5;
 
     private final AppProperties props;
     private final GfwClient gfw;
@@ -243,7 +245,9 @@ public class PortService {
 
         LocalDate through;
         if (missingVisits.isEmpty() && missingPresence.isEmpty()) {
-            through = LocalDate.now(clock);
+            // GFW's last few days are still filling in, so a month only counts as whole once
+            // these days have passed (otherwise the last day of a month plots a false drop).
+            through = LocalDate.now(clock).minusDays(GFW_LAG_DAYS);
         } else {
             LocalDate lastVisit = visits.stream().map(v -> v.start().atZone(ZoneOffset.UTC).toLocalDate())
                     .max(LocalDate::compareTo).orElse(FIRST.atDay(1));

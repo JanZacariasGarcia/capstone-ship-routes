@@ -108,6 +108,14 @@ class PortStatsTest {
     }
 
     @Test
+    void chartsStopAtTheLastWholeMonth() {
+        // On the last day of November, GFW is still five days behind: November is not whole yet.
+        java.time.LocalDate through = java.time.LocalDate.of(2026, 11, 30).minusDays(PortService.GFW_LAG_DAYS);
+        assertEquals(YearMonth.of(2026, 10), PortService.lastCompleteMonth(through));
+        assertEquals(YearMonth.of(2026, 10), PortService.lastCompleteMonth(java.time.LocalDate.of(2026, 10, 31)));
+    }
+
+    @Test
     void vesselMixCountsShipsOncePerYear() {
         List<PortStay> stays = PortStats.stays(List.of(
                 visit("a", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z", 4, "cargo"),

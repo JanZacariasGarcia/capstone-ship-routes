@@ -5,6 +5,16 @@ A research site that shows where a chosen ship sailed between two dates, adds a 
 - `backend/`: Java 21 + Spring Boot 4 API. It fetches and caches data from the Global Fishing Watch (GFW) API and builds routes.
 - `frontend/`: React 19 + TypeScript + Vite site with MapLibre and [ui-sdk](https://github.com/vercel-labs/ui), light theme only. It calls only the Java API, never GFW directly.
 
+## Screenshots
+
+**Route viewer:** Ever Given, 6 Aug – 6 Sep 2025, Telok Ramunia to Piraeus round the Cape of Good Hope. Each dot is one day, coloured by date.
+
+![Route viewer showing Ever Given's 2025 voyage round the Cape](docs/screenshots/route-viewer.png)
+
+**Port page:** Bandar Abbas over the last three years. Arrivals and vessel-hours fall after the US–Israeli strikes (2) and the US blockade (3), and the median stay jumps to 15 days in March 2026.
+
+![Port page for Bandar Abbas with monthly charts and conflict events](docs/screenshots/port-page.png)
+
 ## Status
 
 | Phase | What it does | State |
