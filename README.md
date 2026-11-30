@@ -11,9 +11,9 @@ A research site that shows where a chosen ship sailed between two dates, adds a 
 
 ![Route viewer showing Ever Given's 2025 voyage round the Cape](docs/screenshots/route-viewer.png)
 
-**Port page:** Bandar Abbas over the last three years. Arrivals and vessel-hours fall after the US–Israeli strikes (2) and the US blockade (3), and the median stay jumps to 15 days in March 2026.
+**Port page:** Odesa + Chornomorsk from 2012 to today. Arrivals drop from 155 in February 2022 to 4 in March after the full-scale invasion (2), recover under the grain corridor, and from November 2024 the hatched band marks months where ships stopped broadcasting AIS while the port kept working.
 
-![Port page for Bandar Abbas with monthly charts and conflict events](docs/screenshots/port-page.png)
+![Port page for Odesa + Chornomorsk with monthly charts and conflict events](docs/screenshots/port-page.png)
 
 ## Status
 
